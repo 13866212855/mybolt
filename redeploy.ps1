@@ -75,7 +75,8 @@ Write-Host "Done."
 Write-Host ""
 
 Write-Host "[4/4] Starting new container..."
-$runArgs = @("run", "-d", "--name", $ContainerName, "-p", "${HostPort}:${InternalPort}")
+# Explicit 0.0.0.0 bind so the port is reachable from classroom PCs (not loopback only)
+$runArgs = @("run", "-d", "--name", $ContainerName, "-p", "0.0.0.0:${HostPort}:${InternalPort}")
 if ($ApiBaseUrl -ne "") { $runArgs += @("-e", "OPENAI_LIKE_API_BASE_URL=$ApiBaseUrl") }
 if ($ApiKey -ne "") { $runArgs += @("-e", "OPENAI_LIKE_API_KEY=$ApiKey") }
 if ($VolumeMount -ne "") { $runArgs += $VolumeMount.Split(" ") }
@@ -94,5 +95,18 @@ Write-Host ""
 
 Write-Host "========================================"
 Write-Host " Deployment Successful!"
-Write-Host " Access URL: http://localhost:$HostPort"
+Write-Host " Teacher machine : http://localhost:$HostPort"
+Write-Host ""
+Write-Host " Student machines - use this PC's LAN IPv4 (exclude 127.* / 169.254.*):"
+try {
+    Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop |
+        Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
+        ForEach-Object { Write-Host ("   http://{0}:{1}" -f $_.IPAddress, $HostPort) }
+} catch {
+    Write-Host "   (run ipconfig to find this PC's LAN IPv4 address)"
+}
+Write-Host ""
+Write-Host " Student PC troubleshooting:"
+Write-Host "   1. Open http://<this-IP>:$HostPort/compat-test on the student PC to check its browser kernel."
+Write-Host "   2. On the app page press Ctrl+F5 (a cached broken page is the most common trap)."
 Write-Host "========================================"

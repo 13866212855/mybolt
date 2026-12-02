@@ -9,21 +9,36 @@ import { workbenchStore } from '~/lib/stores/workbench';
 import { classNames } from '~/utils/classNames';
 import { WORK_DIR } from '~/utils/constants';
 import { cubicEasingFn } from '~/utils/easings';
+import { createScopedLogger } from '~/utils/logger';
+
+const logger = createScopedLogger('Artifact');
 
 const highlighterOptions = {
   langs: ['shell'],
   themes: ['light-plus', 'dark-plus'],
 };
 
+let shellHighlighterPromise: Promise<Highlighter> | undefined;
+
 /*
  * `import.meta.hot` can be present without `data` outside a Vite dev server, so
  * the optional chain has to cover `data` too.
+ *
+ * The highlighter is created lazily instead of with a module-level `await`
+ * (which needs Chrome 89): classroom PCs run Chromium 86, where that syntax
+ * made the whole chunk fail to parse and the chat page stayed blank. The
+ * promise is cached on `import.meta.hot.data` so HMR keeps reusing it.
  */
-const shellHighlighter: Highlighter =
-  import.meta.hot?.data?.shellHighlighter ?? (await createHighlighter(highlighterOptions));
+function getShellHighlighter(): Promise<Highlighter> {
+  const cached = import.meta.hot?.data?.shellHighlighter as Promise<Highlighter> | undefined;
 
-if (import.meta.hot?.data) {
-  import.meta.hot.data.shellHighlighter = shellHighlighter;
+  shellHighlighterPromise = cached ?? shellHighlighterPromise ?? createHighlighter(highlighterOptions);
+
+  if (import.meta.hot?.data) {
+    import.meta.hot.data.shellHighlighter = shellHighlighterPromise;
+  }
+
+  return shellHighlighterPromise;
 }
 
 interface ArtifactProps {
@@ -193,19 +208,28 @@ interface ShellCodeBlockProps {
 }
 
 function ShellCodeBlock({ classsName, code }: ShellCodeBlockProps) {
-  return (
-    <div
-      className={classNames('text-xs', classsName)}
-      dangerouslySetInnerHTML={{
-        __html: sanitizeCodeHtml(
-          shellHighlighter.codeToHtml(code, {
-            lang: 'shell',
-            theme: 'dark-plus',
-          }),
-        ),
-      }}
-    ></div>
-  );
+  const [html, setHtml] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getShellHighlighter()
+      .then((highlighter) => highlighter.codeToHtml(code, { lang: 'shell', theme: 'dark-plus' }))
+      .then((rawHtml) => {
+        if (!cancelled) {
+          setHtml(sanitizeCodeHtml(rawHtml));
+        }
+      })
+      .catch((error) => {
+        logger.error('Failed to highlight shell code block', { error });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [code]);
+
+  return <div className={classNames('text-xs', classsName)} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 interface ActionListProps {

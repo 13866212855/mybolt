@@ -46,6 +46,16 @@ export default defineConfig((config) => {
       tsconfigPaths: true,
     },
     build: {
+      /*
+       * `esnext` disables syntax lowering entirely. That is correct for the
+       * SSR environment (workerd's V8), but the client environment must be
+       * lowered for classroom PCs: react-router 8 emits `static {}` class
+       * blocks (Chrome 94+) and other dependencies rely on newer syntax, so
+       * the vendor chunk failed to parse on kernels < 94 and this
+       * client-rendered app stayed blank. The client override lives in
+       * `environments.client` below; runtime APIs missing in old kernels are
+       * polyfilled in `app/polyfills/legacy-api.ts`.
+       */
       target: 'esnext',
       // Optimize chunk splitting for better caching
       rollupOptions: {
@@ -68,6 +78,18 @@ export default defineConfig((config) => {
               if (id.includes('@xterm')) {
                 return 'terminal';
               }
+            }
+
+            /*
+             * Keep the legacy-browser polyfills in a dedicated chunk that
+             * entry.client.tsx loads before react-vendor. Rolldown only routes
+             * modules with a binding import through manualChunks, so the
+             * polyfills are exported as `installLegacyApiPolyfills()` and
+             * called explicitly in entry.client.tsx (a bare side-effect import
+             * ended up in the lazily loaded workbench chunk instead).
+             */
+            if (id.replace(/\\/g, '/').includes('/app/polyfills/')) {
+              return 'polyfills';
             }
           },
         },
@@ -188,13 +210,25 @@ export default defineConfig((config) => {
     },
     environments: {
       client: {
-        /*
-         * React Router reads `build/client/.vite/manifest.json` while bundling the
-         * server build. Under `@cloudflare/vite-plugin` the server build runs in
-         * parallel with the client build, so the client manifest has to be
-         * requested explicitly or React Router fails with ENOENT.
-         */
-        build: { manifest: true },
+        build: {
+          /*
+           * React Router reads `build/client/.vite/manifest.json` while bundling the
+           * server build. Under `@cloudflare/vite-plugin` the server build runs in
+           * parallel with the client build, so the client manifest has to be
+           * requested explicitly or React Router fails with ENOENT.
+           */
+          manifest: true,
+          /*
+           * Browser floor for the client bundle: classroom machines run Chromium
+           * kernels as old as ~86 (frozen restore images, dual-core Chinese
+           * browsers). `chrome86` keeps class fields / private fields (supported
+           * since Chrome 72/74) but makes the bundler lower `static {}` blocks,
+           * new regex flags and other post-ES2021 syntax that would otherwise be
+           * a SyntaxError there. Raise this only after confirming every target
+           * browser's version (see /compat-test.html).
+           */
+          target: 'chrome86',
+        },
       },
     },
     plugins: [

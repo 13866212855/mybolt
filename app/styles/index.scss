@@ -14,12 +14,20 @@ body {
   background-color: var(--bolt-elements-bg-depth-1);
 }
 
-html[data-accent-intensity] .bg-accent-500 {
-  background-color: color-mix(
-    in srgb,
-    var(--bolt-elements-button-primary-text) var(--interface-accent-strength),
-    transparent
-  ) !important;
+/*
+ * The accent-intensity override uses color-mix() (Chromium 111). Without the
+ * @supports guard the `!important` declaration wins the cascade on old kernels
+ * and then resolves to "unset", which makes every .bg-accent-500 element
+ * (send button, code block header, ...) transparent instead of accent-coloured.
+ */
+@supports (background: color-mix(in srgb, red 10%, transparent)) {
+  html[data-accent-intensity] .bg-accent-500 {
+    background-color: color-mix(
+      in srgb,
+      var(--bolt-elements-button-primary-text) var(--interface-accent-strength),
+      transparent
+    ) !important;
+  }
 }
 
 html[data-corner-radius='sharp'] [class*='rounded-']:not([class*='rounded-full']),

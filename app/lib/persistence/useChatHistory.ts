@@ -6,9 +6,9 @@ import { toast } from 'react-toastify';
 import { getCachedMessages, getCachedSnapshot, invalidateChatCache } from './chatCache';
 import { createChatSaveQueue } from './chatSaveQueue';
 import {
+  db,
   getMessagesByIdRaw,
   getMessagesByUrlIdRaw,
-  openDatabase,
   setMessages,
   duplicateChat,
   createChatFromMessages,
@@ -36,8 +36,6 @@ export interface ChatHistoryItem {
 }
 
 const persistenceEnabled = !import.meta.env.VITE_DISABLE_PERSISTENCE;
-
-export const db = persistenceEnabled ? await openDatabase() : undefined;
 
 export const chatId = atom<string | undefined>(undefined);
 export const description = atom<string | undefined>(undefined);
@@ -148,9 +146,12 @@ export function useChatHistory({ loadHistory = true }: { loadHistory?: boolean }
         setReady(false);
       }
 
-      getCachedMessages(db, mixedId)
+      // `db` is a mutable live binding, so its narrowing does not carry into the closures below.
+      const database = db;
+
+      getCachedMessages(database, mixedId)
         .then(async (storedMessages) => {
-          const snapshot = storedMessages ? await getCachedSnapshot(db, storedMessages.id) : undefined;
+          const snapshot = storedMessages ? await getCachedSnapshot(database, storedMessages.id) : undefined;
 
           return [storedMessages, snapshot] as const;
         })

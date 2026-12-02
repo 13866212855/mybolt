@@ -30,11 +30,24 @@ const highlighterOptions = {
   themes: ['light-plus', 'dark-plus'],
 };
 
-const jsonHighlighter: Highlighter =
-  import.meta.hot?.data.jsonHighlighter ?? (await createHighlighter(highlighterOptions));
+let jsonHighlighterPromise: Promise<Highlighter> | undefined;
 
-if (import.meta.hot) {
-  import.meta.hot.data.jsonHighlighter = jsonHighlighter;
+/*
+ * Created lazily instead of with a module-level `await` (Chrome 89+): classroom
+ * PCs run Chromium 86, where that syntax made the whole chunk fail to parse and
+ * the chat page stayed blank. The promise is cached on `import.meta.hot.data`
+ * so HMR keeps reusing it.
+ */
+function getJsonHighlighter(): Promise<Highlighter> {
+  const cached = import.meta.hot?.data?.jsonHighlighter as Promise<Highlighter> | undefined;
+
+  jsonHighlighterPromise = cached ?? jsonHighlighterPromise ?? createHighlighter(highlighterOptions);
+
+  if (import.meta.hot?.data) {
+    import.meta.hot.data.jsonHighlighter = jsonHighlighterPromise;
+  }
+
+  return jsonHighlighterPromise;
 }
 
 interface JsonCodeBlockProps {
@@ -51,6 +64,8 @@ interface JsonCodeBlockProps {
 }
 
 function JsonCodeBlock({ className, code, theme }: JsonCodeBlockProps) {
+  const [html, setHtml] = useState('');
+
   /*
    * Normalise before doing anything else. Passing `undefined` straight through to
    * shiki makes its `splitLines()` read `.length` off it, which threw
@@ -76,17 +91,32 @@ function JsonCodeBlock({ className, code, theme }: JsonCodeBlockProps) {
     logger.error('Failed to parse JSON', { error: e });
   }
 
+  const shikiTheme = getThemeMode(theme) === 'dark' ? 'dark-plus' : 'light-plus';
+
+  // The highlighter resolves asynchronously (see getJsonHighlighter); render once it is ready.
+  useEffect(() => {
+    let cancelled = false;
+
+    getJsonHighlighter()
+      .then((highlighter) => highlighter.codeToHtml(formattedCode, { lang: 'json', theme: shikiTheme }))
+      .then((rawHtml) => {
+        if (!cancelled) {
+          setHtml(sanitizeCodeHtml(rawHtml));
+        }
+      })
+      .catch((error) => {
+        logger.error('Failed to highlight JSON code block', { error });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [formattedCode, shikiTheme]);
+
   return (
     <div
       className={classNames('text-xs rounded-md overflow-hidden mcp-tool-invocation-code', className)}
-      dangerouslySetInnerHTML={{
-        __html: sanitizeCodeHtml(
-          jsonHighlighter.codeToHtml(formattedCode, {
-            lang: 'json',
-            theme: getThemeMode(theme) === 'dark' ? 'dark-plus' : 'light-plus',
-          }),
-        ),
-      }}
+      dangerouslySetInnerHTML={{ __html: html }}
       style={{
         padding: '0',
         margin: '0',

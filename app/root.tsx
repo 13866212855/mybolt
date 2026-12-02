@@ -31,38 +31,15 @@ export const links: LinksFunction = () => [
   { rel: 'stylesheet', href: tailwindReset },
   { rel: 'stylesheet', href: globalStyles },
   { rel: 'stylesheet', href: xtermStyles },
-  {
-    rel: 'preconnect',
-    href: 'https://fonts.googleapis.com',
-  },
-  {
-    rel: 'preconnect',
-    href: 'https://fonts.gstatic.com',
-    crossOrigin: 'anonymous',
-  },
-  {
-    rel: 'preload',
-    href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
-    as: 'style',
-  },
-  {
-    rel: 'stylesheet',
-    href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
-  },
-  {
-    rel: 'preconnect',
-    href: 'https://unpkg.com',
-  },
-  {
-    rel: 'dns-prefetch',
-    href: 'https://unpkg.com',
-  },
 
-  // Prefetch WebContainer API for faster bootup
-  {
-    rel: 'modulepreload',
-    href: 'https://unpkg.com/@webcontainer/api@1.6.5-internal.2/dist/index.js',
-  },
+  /*
+   * No external <link>s here on purpose. The Google Fonts stylesheet that used
+   * to be listed was render-blocking: in a classroom without internet access
+   * the browser kept the page blank until that request timed out, and no CSS
+   * in this app actually references Inter. The unpkg modulepreload for
+   * `@webcontainer/api` was equally dead weight - the package is bundled from
+   * node_modules, so the CDN copy was never used.
+   */
 ];
 
 const inlineThemeCode = stripIndents`

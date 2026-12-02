@@ -52,6 +52,29 @@ export async function openDatabase(): Promise<IDBDatabase | undefined> {
   });
 }
 
+const persistenceEnabled = !import.meta.env.VITE_DISABLE_PERSISTENCE;
+
+/**
+ * Handle to the chat history database.
+ *
+ * This used to be `export const db = persistenceEnabled ? await openDatabase() : undefined`
+ * at the top of useChatHistory.ts. Module-level `await` needs Chrome 89 while
+ * classroom PCs run Chromium 86, where the whole chunk failed to parse and the
+ * chat page stayed blank. The handle is now published by a promise instead:
+ * entry.client.tsx awaits `persistenceReady` before `hydrateRoot()`, so every
+ * consumer that reads the live `db` binding at render/effect time still sees an
+ * opened database. It stays `undefined` when persistence is disabled, in SSR,
+ * or when IndexedDB cannot be opened.
+ */
+export let db: IDBDatabase | undefined;
+
+/** Never rejects. Resolves once `db` has been assigned (or stays `undefined`). */
+export const persistenceReady: Promise<void> = (persistenceEnabled ? openDatabase() : Promise.resolve(undefined)).then(
+  (database) => {
+    db = database;
+  },
+);
+
 export async function getAll(db: IDBDatabase): Promise<ChatHistoryItem[]> {
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('chats', 'readonly');

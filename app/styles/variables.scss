@@ -266,8 +266,6 @@
 :root[data-color-theme='light-easter'],
 :root[data-color-theme='light-birthday'],
 :root[data-color-theme='light-halloween-harvest'] {
-  --bolt-elements-button-primary-background: color-mix(in srgb, var(--light-palette-accent) 12%, transparent);
-  --bolt-elements-button-primary-backgroundHover: color-mix(in srgb, var(--light-palette-accent) 20%, transparent);
   --bolt-elements-button-primary-text: var(--light-palette-accent);
   --bolt-elements-borderColorActive: var(--light-palette-accent);
   --bolt-elements-item-contentAccent: var(--light-palette-accent);
@@ -280,7 +278,6 @@
   --bolt-elements-textPrimary: var(--light-palette-text);
   --bolt-elements-textSecondary: var(--light-palette-muted);
   --bolt-elements-textTertiary: var(--light-palette-tertiary);
-  --bolt-elements-borderColor: color-mix(in srgb, var(--light-palette-text) 14%, transparent);
   --bolt-elements-code-background: var(--light-palette-bg-3);
   --bolt-elements-code-text: var(--light-palette-text);
   --bolt-elements-artifacts-background: var(--light-palette-bg-1);
@@ -289,14 +286,24 @@
   --bolt-elements-terminals-background: var(--light-palette-bg-1);
   --bolt-terminal-foreground: var(--light-palette-text);
   --bolt-terminal-background: var(--light-palette-bg-1);
+  /*
+   * color-mix() needs Chromium 111. Without @supports the declaration would
+   * still be accepted and then resolve to "unset" on old kernels, which drops
+   * the custom property (declaring a plain fallback before it does not help
+   * for custom properties). Inside @supports, browsers that lack color-mix()
+   * simply keep the plain values from the default light/dark theme block.
+   */
+  @supports (background: color-mix(in srgb, red 10%, transparent)) {
+    --bolt-elements-button-primary-background: color-mix(in srgb, var(--light-palette-accent) 12%, transparent);
+    --bolt-elements-button-primary-backgroundHover: color-mix(in srgb, var(--light-palette-accent) 20%, transparent);
+    --bolt-elements-borderColor: color-mix(in srgb, var(--light-palette-text) 14%, transparent);
+  }
 }
 
 :root[data-color-theme='light-sakura-bloom'],
 :root[data-color-theme='light-mint-breeze'],
 :root[data-color-theme='light-lemonade'],
 :root[data-color-theme='light-lavender-fields'] {
-  --bolt-elements-button-primary-background: color-mix(in srgb, var(--light-palette-accent) 12%, transparent);
-  --bolt-elements-button-primary-backgroundHover: color-mix(in srgb, var(--light-palette-accent) 20%, transparent);
   --bolt-elements-button-primary-text: var(--light-palette-accent);
   --bolt-elements-borderColorActive: var(--light-palette-accent);
   --bolt-elements-item-contentAccent: var(--light-palette-accent);
@@ -309,7 +316,6 @@
   --bolt-elements-textPrimary: var(--light-palette-text);
   --bolt-elements-textSecondary: var(--light-palette-muted);
   --bolt-elements-textTertiary: var(--light-palette-tertiary);
-  --bolt-elements-borderColor: color-mix(in srgb, var(--light-palette-text) 14%, transparent);
   --bolt-elements-code-background: var(--light-palette-bg-3);
   --bolt-elements-code-text: var(--light-palette-text);
   --bolt-elements-artifacts-background: var(--light-palette-bg-1);
@@ -318,6 +324,18 @@
   --bolt-elements-terminals-background: var(--light-palette-bg-1);
   --bolt-terminal-foreground: var(--light-palette-text);
   --bolt-terminal-background: var(--light-palette-bg-1);
+  /*
+   * color-mix() needs Chromium 111. Without @supports the declaration would
+   * still be accepted and then resolve to "unset" on old kernels, which drops
+   * the custom property (declaring a plain fallback before it does not help
+   * for custom properties). Inside @supports, browsers that lack color-mix()
+   * simply keep the plain values from the default light/dark theme block.
+   */
+  @supports (background: color-mix(in srgb, red 10%, transparent)) {
+    --bolt-elements-button-primary-background: color-mix(in srgb, var(--light-palette-accent) 12%, transparent);
+    --bolt-elements-button-primary-backgroundHover: color-mix(in srgb, var(--light-palette-accent) 20%, transparent);
+    --bolt-elements-borderColor: color-mix(in srgb, var(--light-palette-text) 14%, transparent);
+  }
 }
 
 :root[data-color-theme='light-sakura-bloom'] {
@@ -413,8 +431,6 @@
 :root[data-color-theme='dark-holiday-cheer'],
 :root[data-color-theme='dark-halloween-night'],
 :root[data-color-theme='dark-halloween-harvest'] {
-  --bolt-elements-button-primary-background: color-mix(in srgb, var(--palette-accent) 18%, transparent);
-  --bolt-elements-button-primary-backgroundHover: color-mix(in srgb, var(--palette-accent) 28%, transparent);
   --bolt-elements-button-primary-text: var(--palette-accent);
   --bolt-elements-borderColorActive: var(--palette-accent);
   --bolt-elements-item-contentAccent: var(--palette-accent);
@@ -424,11 +440,9 @@
   --bolt-elements-bg-depth-1: var(--palette-bg-1);
   --bolt-elements-bg-depth-2: var(--palette-bg-2);
   --bolt-elements-bg-depth-3: var(--palette-bg-3);
-  --bolt-elements-bg-depth-4: color-mix(in srgb, var(--palette-text) 7%, transparent);
   --bolt-elements-textPrimary: var(--palette-text);
   --bolt-elements-textSecondary: var(--palette-muted);
   --bolt-elements-textTertiary: var(--palette-tertiary);
-  --bolt-elements-borderColor: color-mix(in srgb, var(--palette-text) 14%, transparent);
   --bolt-elements-code-background: var(--palette-bg-3);
   --bolt-elements-code-text: var(--palette-text);
   --bolt-elements-button-secondary-text: var(--palette-text);
@@ -443,6 +457,19 @@
   --bolt-elements-cta-text: var(--palette-text);
   --bolt-terminal-foreground: var(--palette-text);
   --bolt-terminal-background: var(--palette-bg-1);
+  /*
+   * color-mix() needs Chromium 111. Without @supports the declaration would
+   * still be accepted and then resolve to "unset" on old kernels, which drops
+   * the custom property (declaring a plain fallback before it does not help
+   * for custom properties). Inside @supports, browsers that lack color-mix()
+   * simply keep the plain values from the default light/dark theme block.
+   */
+  @supports (background: color-mix(in srgb, red 10%, transparent)) {
+    --bolt-elements-button-primary-background: color-mix(in srgb, var(--palette-accent) 18%, transparent);
+    --bolt-elements-button-primary-backgroundHover: color-mix(in srgb, var(--palette-accent) 28%, transparent);
+    --bolt-elements-bg-depth-4: color-mix(in srgb, var(--palette-text) 7%, transparent);
+    --bolt-elements-borderColor: color-mix(in srgb, var(--palette-text) 14%, transparent);
+  }
 }
 :root[data-color-theme='dark-cyberpunk-2077'],
 :root[data-color-theme='dark-synthwave'],
@@ -452,8 +479,6 @@
 :root[data-color-theme='dark-cappuccino-mocha'],
 :root[data-color-theme='dark-gruvbox'],
 :root[data-color-theme='dark-one-dark-pro'] {
-  --bolt-elements-button-primary-background: color-mix(in srgb, var(--palette-accent) 18%, transparent);
-  --bolt-elements-button-primary-backgroundHover: color-mix(in srgb, var(--palette-accent) 28%, transparent);
   --bolt-elements-button-primary-text: var(--palette-accent);
   --bolt-elements-borderColorActive: var(--palette-accent);
   --bolt-elements-item-contentAccent: var(--palette-accent);
@@ -463,11 +488,9 @@
   --bolt-elements-bg-depth-1: var(--palette-bg-1);
   --bolt-elements-bg-depth-2: var(--palette-bg-2);
   --bolt-elements-bg-depth-3: var(--palette-bg-3);
-  --bolt-elements-bg-depth-4: color-mix(in srgb, var(--palette-text) 7%, transparent);
   --bolt-elements-textPrimary: var(--palette-text);
   --bolt-elements-textSecondary: var(--palette-muted);
   --bolt-elements-textTertiary: var(--palette-tertiary);
-  --bolt-elements-borderColor: color-mix(in srgb, var(--palette-text) 14%, transparent);
   --bolt-elements-code-background: var(--palette-bg-3);
   --bolt-elements-code-text: var(--palette-text);
   --bolt-elements-button-secondary-text: var(--palette-text);
@@ -482,6 +505,19 @@
   --bolt-elements-cta-text: var(--palette-text);
   --bolt-terminal-foreground: var(--palette-text);
   --bolt-terminal-background: var(--palette-bg-1);
+  /*
+   * color-mix() needs Chromium 111. Without @supports the declaration would
+   * still be accepted and then resolve to "unset" on old kernels, which drops
+   * the custom property (declaring a plain fallback before it does not help
+   * for custom properties). Inside @supports, browsers that lack color-mix()
+   * simply keep the plain values from the default light/dark theme block.
+   */
+  @supports (background: color-mix(in srgb, red 10%, transparent)) {
+    --bolt-elements-button-primary-background: color-mix(in srgb, var(--palette-accent) 18%, transparent);
+    --bolt-elements-button-primary-backgroundHover: color-mix(in srgb, var(--palette-accent) 28%, transparent);
+    --bolt-elements-bg-depth-4: color-mix(in srgb, var(--palette-text) 7%, transparent);
+    --bolt-elements-borderColor: color-mix(in srgb, var(--palette-text) 14%, transparent);
+  }
 }
 :root[data-color-theme='dark-cyberpunk-2077'] {
   --palette-bg-1: #111018;

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>浏览器兼容性自检 - mybolt</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 24px; font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; color: #1f2937; background: #fff; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .ua { font: 13px/1.5 ui-monospace, Consolas, monospace; color: #4b5563; word-break: break-all; margin-bottom: 16px; }
+  .verdict { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #d1d5db; background: #f9fafb; }
+  .verdict.ok { border-color: #86efac; background: #f0fdf4; }
+  .verdict.bad { border-color: #fca5a5; background: #fef2f2; }
+  .verdict.warn { border-color: #fcd34d; background: #fffbeb; }
+  table { border-collapse: collapse; width: 100%; max-width: 900px; }
+  th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 14px; }
+  th { background: #f3f4f6; }
+  td.r { font-family: ui-monospace, Consolas, monospace; font-size: 13px; white-space: nowrap; }
+  .pass { color: #15803d; font-weight: 600; }
+  .fail { color: #b91c1c; font-weight: 600; }
+  .sec td { background: #eef2ff; font-weight: 600; }
+  .hint { margin-top: 14px; font-size: 13px; color: #4b5563; }
+</style>
+</head>
+<body>
+<h1>mybolt 浏览器兼容性自检</h1>
+<div class="ua" id="ua"></div>
+<div class="verdict" id="verdict">检测中…</div>
+<table id="tbl"></table>
+<div class="hint">
+  本页只读取本机浏览器能力，不依赖任何外网资源。<br>
+  mybolt 客户端构建目标为 Chrome 86：语法层已自动降级，首屏所需运行时 API 已内置 polyfill，所以"运行时 API"一栏有红色不代表页面打不开。
+  模块顶层 await（Chrome 89）本项目已全部改为惰性初始化，红色同样不影响使用。
+  色彩类（color-mix / oklch）为红色时，深色主题的部分边框、按钮底色会退回默认主题色，属于可接受的降级。
+</div>
+
+<script>
+(function () {
+  var chrome = null;
+  var m = navigator.userAgent.match(/Chrom(e|ium)\/(\d+)/);
+  if (m) chrome = parseInt(m[2], 10);
+
+  document.getElementById('ua').textContent = navigator.userAgent;
+
+  function syntaxOk(source) {
+    try { new Function(source); return true; } catch (e) { return false; }
+  }
+  function regExpFlagOk(flag) {
+    try { new RegExp('a', flag); return true; } catch (e) { return false; }
+  }
+  function cssOk(prop, value) { try { return CSS.supports(prop, value); } catch (e) { return false; } }
+  function has(obj, prop) { try { return typeof obj !== 'undefined' && obj !== null && typeof obj[prop] === 'function'; } catch (e) { return false; } }
+
+  var rows = [];
+  function section(title) { rows.push(['sec', title]); }
+  function row(name, ok, since, note) { rows.push(['row', name, ok, since, note || '']); }
+
+  section('一、JavaScript 语法（红色 = 该版本无法解析对应代码）');
+  row('可选链 a?.b', syntaxOk('var a={};return a?.b===undefined'), 'Chrome 80', '低于此版本本应用无法运行');
+  row('空值合并 a ?? b', syntaxOk('return (null ?? 1) === 1'), 'Chrome 80', '低于此版本本应用无法运行');
+  row('类字段 class A{ x=1 }', syntaxOk('class A{x=1};return new A().x===1'), 'Chrome 72', '低于此版本本应用无法运行');
+  row('私有字段 class A{ #x }', syntaxOk('class A{#x=1;get(){return this.#x}};return new A().get()===1'), 'Chrome 74', '低于此版本本应用无法运行');
+  row('逻辑赋值 a ??= b', syntaxOk('var a=null;a??=1;return a===1'), 'Chrome 85', '低于此版本本应用无法运行');
+  row('in 检查私有字段 #x in obj', syntaxOk('class A{#x;static has(o){return #x in o}};return A.has(new A)'), 'Chrome 91', '构建已降级，红色无影响');
+  row('静态块 class A{ static{} }', syntaxOk('class A{static{}};return true'), 'Chrome 94', 'react-router 8 使用，构建已降级');
+  row('正则 d 标志', regExpFlagOk('d'), 'Chrome 90', '构建已降级');
+  row('正则 v 标志', regExpFlagOk('v'), 'Chrome 112', '构建已降级');
+  // 模块顶层 await 无法被构建工具降级，本项目 3 个模块（shiki 高亮、聊天记录 IndexedDB）仍在使用
+  var tlaOk = null;
+  import('data:text/javascript,await Promise.resolve();export default 1').then(function (m) {
+    tlaOk = !!(m && m.default === 1);
+  }, function () {
+    tlaOk = false;
+  }).then(render, render);
+
+  section('二、运行时 API（红色 = 原生缺失，应用已内置 polyfill 兜底）');
+  row('Object.hasOwn', has(Object, 'hasOwn'), 'Chrome 93');
+  row('Array/String .at()', has(Array.prototype, 'at') && has(String.prototype, 'at'), 'Chrome 92');
+  row('Array .findLast / .findLastIndex', has(Array.prototype, 'findLast') && has(Array.prototype, 'findLastIndex'), 'Chrome 97');
+  row('Array .toSorted / .toReversed / .with', has(Array.prototype, 'toSorted') && has(Array.prototype, 'toReversed') && has(Array.prototype, 'with'), 'Chrome 110');
+  row('structuredClone', has(window, 'structuredClone'), 'Chrome 98');
+  row('Promise.withResolvers', has(Promise, 'withResolvers'), 'Chrome 119');
+  row('URL.canParse', has(URL, 'canParse'), 'Chrome 120');
+  row('AbortSignal.timeout', has(AbortSignal, 'timeout'), 'Chrome 103');
+  row('crypto.randomUUID', has(crypto, 'randomUUID'), 'Chrome 92 + 安全上下文', window.isSecureContext ? '' : '当前为 http 局域网访问，原生不可用属正常，应用已 polyfill');
+  row('navigator.clipboard', has(navigator, 'clipboard'), 'Chrome 66 + 安全上下文', window.isSecureContext ? '' : '当前为 http 局域网访问，原生不可用属正常（复制按钮会失效）');
+  row('ResizeObserver', has(window, 'ResizeObserver'), 'Chrome 64', '低于此版本本应用无法运行');
+  row('WebAssembly / SharedArrayBuffer', typeof WebAssembly === 'object' && typeof SharedArrayBuffer === 'function', 'WebContainer 需要 COOP/COEP', '缺失时 AI 生成的网页预览不可用，聊天不受影响');
+
+  section('三、CSS 能力（红色 = 对应样式会被整条丢弃，属可接受的视觉降级）');
+  row('color-mix()', cssOk('background', 'color-mix(in srgb, red 10%, transparent)'), 'Chrome 111', '红色时深色主题边框/按钮底色退回默认主题色');
+  row('oklch()', cssOk('color', 'oklch(50% 0.1 200)'), 'Chrome 111', '红色时渐变类工具类失效');
+  row('@layer', typeof CSSLayerBlockRule !== 'undefined', 'Chrome 99');
+  row('@property', typeof CSSPropertyRule !== 'undefined', 'Chrome 85');
+  row(':has() 选择器', cssOk('selector(:has(*))'), 'Chrome 105', '红色时代码块/消息气泡的局部样式丢失');
+  row('inset 简写', cssOk('inset', '0'), 'Chrome 87', '构建已降级');
+  row('aspect-ratio', cssOk('aspect-ratio', '1 / 1'), 'Chrome 88');
+  row('backdrop-filter', cssOk('backdrop-filter', 'blur(4px)') || cssOk('-webkit-backdrop-filter', 'blur(4px)'), 'Chrome 76', '红色时毛玻璃效果丢失');
+  row('scrollbar-width', cssOk('scrollbar-width', 'thin'), 'Chrome 121', '红色时滚动条为系统默认样式');
+
+  section('四、安全上下文 / 隔离');
+  row('window.isSecureContext', window.isSecureContext, 'https 或 localhost', window.isSecureContext ? '' : 'http://局域网IP 访问时为 false 属正常');
+  row('crossOriginIsolated', window.crossOriginIsolated, '需 COOP+COEP 且 Chrome 96+', window.crossOriginIsolated ? '' : '老内核不支持 COEP credentialless，WebContainer 预览不可用');
+
+  function render() {
+    var tbl = document.getElementById('tbl');
+    var html = '<tr><th style="width:32%">项目</th><th style="width:12%">结果</th><th style="width:20%">原生支持起点</th><th>说明</th></tr>';
+    var tlaShown = false;
+    rows.forEach(function (r) {
+      if (r[0] === 'sec') {
+        html += '<tr class="sec"><td colspan="4">' + r[1] + '</td></tr>';
+        return;
+      }
+      html += '<tr><td>' + r[1] + '</td><td class="r ' + (r[2] ? 'pass' : 'fail') + '">' + (r[2] ? '✔ 支持' : '✘ 不支持') + '</td><td class="r">' + r[3] + '</td><td>' + r[4] + '</td></tr>';
+      if (r[1] === '正则 v 标志' && tlaOk !== null && !tlaShown) {
+        tlaShown = true;
+        html += '<tr><td>模块顶层 await（ES 模块 TLA）</td><td class="r ' + (tlaOk ? 'pass' : 'fail') + '">' + (tlaOk ? '✔ 支持' : '✘ 不支持') + '</td><td class="r">Chrome 89</td><td>构建工具无法自动降级；本项目已全部改为惰性初始化，红色不影响使用</td></tr>';
+      }
+    });
+    tbl.innerHTML = html;
+
+    var v = document.getElementById('verdict');
+    var floorOk = chrome === null ? null : chrome >= 89;
+    if (chrome === null) {
+      v.className = 'verdict warn';
+      v.innerHTML = '<b>未识别到 Chromium 内核版本</b>：请把上面的 UA 字符串发给老师。若使用的是 360/QQ/搜狗等双核浏览器，请切换到"极速模式"(Chromium 内核)后重新打开本页。';
+    } else if (chrome < 86) {
+      v.className = 'verdict bad';
+      v.innerHTML = '<b>Chrome ' + chrome + '：低于本应用构建目标 Chrome 86，页面会白屏。</b>请升级浏览器，或联系老师把 vite.config.ts 里的 client 构建目标再降一档后重新部署。';
+    } else if (chrome < 111) {
+      v.className = 'verdict warn';
+      v.innerHTML = '<b>Chrome ' + chrome + '：可以运行本应用（构建目标 Chrome 86）。</b>color-mix()/oklch() 等样式不可用属预期降级，深色主题个别颜色会偏差；如需完整体验请升级到 Chrome 111+。';
+    } else {
+      v.className = 'verdict ok';
+      v.innerHTML = '<b>Chrome ' + chrome + '：完全兼容。</b>若页面仍有问题，请 Ctrl+F5 强制刷新后用 F12 查看 Console 报错。';
+    }
+  }
+})();
+</script>
+</body>
+</html>
